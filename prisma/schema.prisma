@@ -1,0 +1,1706 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum FileType {
+  AVATAR
+  DOCUMENT
+  INVOICE
+  EMPLOYEE_FILE
+  PRODUCT_IMAGE
+  RECEIPT
+  TASK_ATTACHMENT
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+  INVITED
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  ON_LEAVE
+  ON_BOARDING
+  TERMINATED
+  RESIGNED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  LEAVE
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  PAID
+  CANCELLED
+}
+
+enum LeaveTypeKind {
+  ANNUAL
+  SICK
+  MATERNITY
+  PATERNITY
+  UNPAID
+  OTHER
+}
+
+enum PurchaseRequestStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CONVERTED
+  CANCELLED
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CONVERTED
+}
+
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  FULFILLED
+  PARTIALLY_RETURNED
+  RETURNED
+  CANCELLED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum SupplierInvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  REIMBURSED
+}
+
+enum ExpenseCategory {
+  TRAVEL
+  MEALS
+  OFFICE_SUPPLIES
+  UTILITIES
+  RENT
+  MAINTAINANCE
+  TRANSPORT
+  TRAINING
+  MARKETING
+  OTHER
+}
+
+enum PaymentMethod {
+  STRIPE
+  CASH
+  BANK_TRANSFER
+  MOBILE_MONEY
+  TELEBIRR
+  CBEBIRR
+  CHAPA
+  OTHER
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum JournalSource {
+  OPENING
+  INVOICE
+  PAYMENT
+  EXPENSE
+  PAYROLL
+  PURCHASE
+  ADJUSTMENT
+  OTHER
+}
+
+enum InventoryTransactionType {
+  OPENING
+  GOODS_RECEIVED
+  GOODS_ISSUED
+  ADJUSTMENT
+  TRANSFER_IN
+  TRANSFER_OUT
+  DAMAGED
+  SALE
+  RETURN_IN
+}
+
+enum StockTransferStatus {
+  DRAFT
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+  LEAD
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  LOST
+}
+
+enum OpportunityStage {
+  NEW
+  QUALIFIED
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum ActivityType {
+  CALL
+  EMAIL
+  MEETING
+  NOTE
+  TASK
+}
+
+enum ProductType {
+  PRODUCT
+  SERVICE
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum NotificationType {
+  INVOICE_CREATED
+  PAYMENT_RECEIVED
+  INVOICE_OVERDUE
+  LOW_STOCK
+  PURCHASE_APPROVAL
+  EXPENSE_APPROVAL
+  LEAVE_APPROVAL
+  PAYROLL_COMPLETED
+  PAYROLL_APPROVAL
+  TASK_ASSIGNED
+  QUOTATION_ACCEPTED
+  APPROVAL_NEEDED
+  SYSTEM
+}
+
+enum FileBucket {
+  AVATARS
+  DOCUMENTS
+  INVOICES
+  EMPLOYEE_FILES
+  PRODUCT_IMAGES
+}
+
+// ---------------------------------------------------------------
+// Auth (Better Auth compatible)
+// ---------------------------------------------------------------
+
+model User {
+  id               String            @id
+  name             String
+  email            String
+  emailVerified    Boolean           @default(false)
+  image            String?
+  role             String            @default("EMPLOYEE")
+  status           UserStatus        @default(ACTIVE)
+  stripeCustomerId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @default(now()) @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  memberships      OrganizationMember[]
+  employee         Employee?
+  uploadedFiles    File[]
+  notifications    Notification[]
+  approvals        Approval[]        @relation("ApproverApprovals")
+  requests         Approval[]        @relation("RequesterApprovals")
+  auditLogs        AuditLog[]
+  createdDocuments EmployeeDocument[]
+  TaskComment      TaskComment[]
+  TaskAttachment   TaskAttachment[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------
+// Organization, RBAC, Branch, Department
+// ---------------------------------------------------------------
+
+model Organization {
+  id             String               @id @default(cuid())
+  name           String
+  slug           String
+  email          String?
+  phone          String?
+  taxId          String?
+  address        String?
+  city           String?
+  country        String               @default("Ethiopia")
+  currency       String               @default("ETB")
+  logoUrl        String?
+  status         OrganizationStatus   @default(ACTIVE)
+  allowNegativeStock Boolean           @default(false)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now()) @updatedAt
+  members        OrganizationMember[]
+  roles          Role[]
+  branches       Branch[]
+  departments    Department[]
+  positions      Position[]
+  employees      Employee[]
+  salaryStructures SalaryStructure[]
+  attendances    Attendance[]
+  leaveTypes     LeaveType[]
+  leaveRequests  LeaveRequest[]
+  payrollPeriods PayrollPeriod[]
+  payrollRuns    PayrollRun[]
+  payslips       Payslip[]
+  employeeDocuments EmployeeDocument[]
+  customers      Customer[]
+  customerContacts CustomerContact[]
+  leads          Lead[]
+  opportunities  Opportunity[]
+  activities     Activity[]
+  productCategories ProductCategory[]
+  products       Product[]
+  warehouses     Warehouse[]
+  inventoryBalances InventoryBalance[]
+  inventoryTransactions InventoryTransaction[]
+  stockTransfers StockTransfer[]
+  suppliers      Supplier[]
+  purchaseRequests PurchaseRequest[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
+  supplierInvoices SupplierInvoice[]
+  quotations     Quotation[]
+  salesOrders    SalesOrder[]
+  invoices       Invoice[]
+  salesReturns   SalesReturn[]
+  glAccounts     GLAccount[]
+  journalEntries JournalEntry[]
+  expenses       Expense[]
+  payments       Payment[]
+  bankAccounts   BankAccount[]
+  projects       Project[]
+  tasks          Task[]
+  files          File[]
+  notifications  Notification[]
+  approvals      Approval[]
+  auditLogs      AuditLog[]
+  settings       Setting[]
+  sequenceCounters SequenceCounter[]
+
+  @@unique([slug])
+  @@map("organization")
+}
+
+model Role {
+  id             String            @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  isSystem       Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members        OrganizationMember[]
+  permissions    RolePermission[]
+
+  @@unique([organizationId, name])
+}
+
+model Permission {
+  id          String           @id
+  key         String
+  module      String
+  description String?
+  roles       RolePermission[]
+
+  @@unique([key])
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String
+  roleId         String
+  status         MemberStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_member")
+}
+
+model Branch {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  code           String?
+  address        String?
+  city           String?
+  phone          String?
+  email          String?
+  isMain         Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  departments    Department[]
+  employees      Employee[]
+  warehouses     Warehouse[]
+  invoices       Invoice[]
+
+  @@unique([organizationId, name])
+  @@map("branch")
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  organizationId String
+  branchId       String?
+  name           String
+  code           String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch         Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  employees      Employee[]
+  positions      Position[]
+  purchaseRequests PurchaseRequest[]
+  expenses       Expense[]
+
+  @@unique([organizationId, name])
+  @@map("department")
+}
+
+// ---------------------------------------------------------------
+// HR
+// ---------------------------------------------------------------
+
+model Position {
+  id             String       @id @default(cuid())
+  organizationId String
+  departmentId   String?
+  title          String
+  code           String?
+  description    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employees      Employee[]
+
+  @@unique([organizationId, title])
+  @@map("position")
+}
+
+model SalaryStructure {
+  id                String       @id @default(cuid())
+  organizationId    String
+  name              String
+  basicSalary       Decimal      @db.Decimal(12, 2)
+  allowances        Json         @default("[]")
+  deductions        Json         @default("[]")
+  overtimeRate      Decimal?     @db.Decimal(12, 2)
+  taxBracketJson    Json         @default("[]")
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @default(now()) @updatedAt
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees         Employee[]
+
+  @@unique([organizationId, name])
+  @@map("salary_structure")
+}
+
+model Employee {
+  id                String          @id @default(cuid())
+  organizationId    String
+  employeeId        String
+  userId            String?           @unique
+  firstName         String
+  lastName          String
+  email             String?
+  phone             String?
+  gender            String?
+  dateOfBirth       DateTime?
+  hireDate          DateTime?
+  employmentType    EmploymentType  @default(FULL_TIME)
+  status            EmployeeStatus  @default(ACTIVE)
+  departmentId      String?
+  positionId        String?
+  managerId         String?
+  branchId          String?
+  salaryStructureId String?
+  nationalIdNo      String?
+  address           String?
+  city              String?
+  profilePhoto      String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @default(now()) @updatedAt
+  organization      Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user              User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department        Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  position          Position?       @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  manager           Employee?       @relation("ManagerSubordinates", fields: [managerId], references: [id], onDelete: SetNull)
+  subordinates      Employee[]      @relation("ManagerSubordinates")
+  branch            Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  salaryStructure   SalaryStructure? @relation(fields: [salaryStructureId], references: [id], onDelete: SetNull)
+  attendances       Attendance[]
+  leaveRequests     LeaveRequest[]
+  payslips          Payslip[]
+  documents         EmployeeDocument[]
+  expenses          Expense[]
+  projectMembers    ProjectMember[]
+  tasks             Task[]          @relation("TaskAssignees")
+approvedLeaves    LeaveRequest[]    @relation("LeaveApprover")
+  approvedPayrolls  PayrollRun[]      @relation("PayrollApprover")
+
+  @@unique([organizationId, employeeId])
+  @@map("employee")
+}
+
+model Attendance {
+  id             String           @id @default(cuid())
+  organizationId String
+  employeeId     String
+  date           DateTime         @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  status         AttendanceStatus @default(PRESENT)
+  hoursWorked    Decimal?         @db.Decimal(5, 2)
+  note           String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, employeeId, date])
+  @@map("attendance")
+}
+
+model LeaveType {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  kind           LeaveTypeKind @default(ANNUAL)
+  daysPerYear    Int?         @default(20)
+  color          String       @default("#0ea5e9")
+  carryForward   Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leaveRequests  LeaveRequest[]
+
+  @@unique([organizationId, name])
+  @@map("leave_type")
+}
+
+model LeaveRequest {
+  id             String            @id @default(cuid())
+  organizationId String
+  employeeId     String
+  leaveTypeId    String
+  startDate      DateTime          @db.Date
+  endDate        DateTime          @db.Date
+  daysRequested  Int
+  reason         String?
+  status         LeaveRequestStatus @default(PENDING)
+  approverId     String?
+  decisionDate   DateTime?
+  decisionComment String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  leaveType      LeaveType         @relation(fields: [leaveTypeId], references: [id], onDelete: Cascade)
+  approver       Employee?         @relation("LeaveApprover", fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@map("leave_request")
+}
+
+model PayrollPeriod {
+  id             String        @id @default(cuid())
+  organizationId String
+  name           String
+  startDate      DateTime      @db.Date
+  endDate        DateTime      @db.Date
+  status         String        @default("OPEN")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @default(now()) @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payrollRuns    PayrollRun[]
+
+  @@unique([organizationId, startDate, endDate])
+  @@map("payroll_period")
+}
+
+model PayrollRun {
+  id              String            @id @default(cuid())
+  organizationId  String
+  periodId        String
+  status          PayrollRunStatus  @default(DRAFT)
+  totalGross      Decimal           @default(0) @db.Decimal(14, 2)
+  totalDeductions Decimal           @default(0) @db.Decimal(14, 2)
+  totalTax        Decimal           @default(0) @db.Decimal(14, 2)
+  totalNet        Decimal           @default(0) @db.Decimal(14, 2)
+  createdById     String?           // Employee id
+  approvedById    String?           // Employee id
+  approvedAt      DateTime?
+  note            String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @default(now()) @updatedAt
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  period          PayrollPeriod     @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  payslips        Payslip[]
+  approver        Employee?         @relation("PayrollApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@map("payroll_run")
+}
+
+model Payslip {
+  id             String       @id @default(cuid())
+  organizationId String
+  payrollRunId   String
+  employeeId     String
+  payslipNo      String?
+  basicSalary    Decimal      @db.Decimal(14, 2)
+  allowances     Json         @default("[]")
+  deductions     Json         @default("[]")
+  bonus          Decimal      @default(0) @db.Decimal(14, 2)
+  overtime       Decimal      @default(0) @db.Decimal(14, 2)
+  gross          Decimal      @db.Decimal(14, 2)
+  tax            Decimal      @default(0) @db.Decimal(14, 2)
+  net            Decimal      @db.Decimal(14, 2)
+  status         String       @default("DRAFT")
+  issuedAt       DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payrollRun     PayrollRun   @relation(fields: [payrollRunId], references: [id], onDelete: Cascade)
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([payrollRunId, employeeId])
+  @@map("payslip")
+}
+
+model EmployeeDocument {
+  id             String       @id @default(cuid())
+  organizationId String
+  employeeId     String
+  name           String
+  category       String?
+  fileId         String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee       Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  createdBy      User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@map("employee_document")
+}
+
+// ---------------------------------------------------------------
+// CRM
+// ---------------------------------------------------------------
+
+model Customer {
+  id             String             @id @default(cuid())
+  organizationId String
+  name           String
+  type           String             @default("BUSINESS")
+  email          String?
+  phone          String?
+  address        String?
+  city           String?
+  taxId          String?
+  website        String?
+  creditLimit    Decimal?           @db.Decimal(14, 2)
+  status         CustomerStatus     @default(ACTIVE)
+  branchId       String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @default(now()) @updatedAt
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contacts       CustomerContact[]
+  leads          Lead[]
+  opportunities  Opportunity[]
+  activities     Activity[]
+  quotations     Quotation[]
+  salesOrders    SalesOrder[]
+  invoices       Invoice[]
+  salesReturns   SalesReturn[]
+  payments       Payment[]
+
+  @@map("customer")
+}
+
+model CustomerContact {
+  id             String       @id @default(cuid())
+  organizationId String
+  customerId     String
+  name           String
+  title          String?
+  email          String?
+  phone          String?
+  isPrimary      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("customer_contact")
+}
+
+model Lead {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  email          String?
+  phone          String?
+  company        String?
+  source         String?
+  status         LeadStatus   @default(NEW)
+  assignedToId   String?      // Employee id
+  branchId       String?
+  note           String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  opportunities  Opportunity[]
+  activities     Activity[]
+
+  @@map("lead")
+}
+
+model Opportunity {
+  id             String           @id @default(cuid())
+  organizationId String
+  customerId     String?
+  leadId         String?
+  name           String
+  amount         Decimal          @default(0) @db.Decimal(14, 2)
+  stage          OpportunityStage @default(NEW)
+  probability    Int              @default(0)
+  expectedCloseDate DateTime?
+  assignedToId   String?          // Employee id
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  lead           Lead?            @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  activities     Activity[]
+
+  @@map("opportunity")
+}
+
+model Activity {
+  id             String           @id @default(cuid())
+  organizationId String
+  customerId     String?
+  leadId         String?
+  opportunityId  String?
+  type           ActivityType     @default(NOTE)
+  subject        String
+  description    String?
+  performedById  String?          // Employee id
+  performedAt    DateTime         @default(now())
+  createdAt      DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  lead           Lead?            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  opportunity    Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@map("activity")
+}
+
+// ---------------------------------------------------------------
+// Products & Inventory
+// ---------------------------------------------------------------
+
+model ProductCategory {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  parentId       String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products       Product[]
+
+  @@unique([organizationId, name])
+  @@map("product_category")
+}
+
+model Product {
+  id                String                 @id @default(cuid())
+  organizationId    String
+  name              String
+  sku               String?
+  barcode           String?
+  type              ProductType            @default(PRODUCT)
+  categoryId        String?
+  brand             String?
+  unit              String                 @default("pc")
+  costPrice         Decimal?               @db.Decimal(14, 2)
+  sellingPrice      Decimal?               @db.Decimal(14, 2)
+  taxRate           Decimal                @default(15) @db.Decimal(5, 2)
+  reorderLevel      Decimal?               @db.Decimal(14, 2)
+  image             String?
+  isActive          Boolean                @default(true)
+  description       String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @default(now()) @updatedAt
+  organization      Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category          ProductCategory?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  balances          InventoryBalance[]
+  transactions      InventoryTransaction[]
+  purchaseRequestItems PurchaseRequestItem[]
+  purchaseOrderItems PurchaseOrderItem[]
+  goodsReceiptItems GoodsReceiptItem[]
+  quotationItems    QuotationItem[]
+  salesOrderItems   SalesOrderItem[]
+  invoiceItems      InvoiceItem[]
+  salesReturnItems  SalesReturnItem[]
+  stockTransferItems StockTransferItem[]
+
+  @@map("product")
+}
+
+model Warehouse {
+  id             String                 @id @default(cuid())
+  organizationId String
+  name           String
+  code           String?
+  branchId       String?
+  address        String?
+  isDefault      Boolean                @default(false)
+  allowNegativeStock Boolean            @default(false)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @default(now()) @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch         Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  balances       InventoryBalance[]
+  inventoryTransactions InventoryTransaction[]
+  transactionsFrom StockTransfer[]      @relation("StockTransferFrom")
+  transactionsTo   StockTransfer[]      @relation("StockTransferTo")
+  goodsReceipts  GoodsReceipt[]
+
+  @@unique([organizationId, name])
+  @@map("warehouse")
+}
+
+model InventoryBalance {
+  id             String       @id @default(cuid())
+  organizationId String
+  productId      String
+  warehouseId    String
+  quantity       Decimal      @default(0) @db.Decimal(14, 2)
+  avgCost        Decimal      @default(0) @db.Decimal(14, 2)
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse      Warehouse    @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, productId, warehouseId])
+  @@index([productId, warehouseId])
+  @@map("inventory_balance")
+}
+
+model InventoryTransaction {
+  id                   String                  @id @default(cuid())
+  organizationId       String
+  productId            String
+  warehouseId          String
+  type                 InventoryTransactionType
+  quantity             Decimal                 @db.Decimal(14, 2)
+  unitCost             Decimal?                @db.Decimal(14, 2)
+  reference            String?
+  destinationWarehouseId String?
+  note                 String?
+  createdById          String?
+  createdAt            DateTime                @default(now())
+  organization         Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product              Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse            Warehouse               @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  stockTransferItems   StockTransferItem[]
+
+  @@index([productId, warehouseId])
+  @@index([createdAt])
+  @@map("inventory_transaction")
+}
+
+model StockTransfer {
+  id             String             @id @default(cuid())
+  organizationId String
+  fromWarehouseId String
+  toWarehouseId   String
+  reference       String?
+  status          StockTransferStatus @default(PENDING)
+  note            String?
+  createdById     String?
+  completedAt     DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @default(now()) @updatedAt
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromWarehouse   Warehouse          @relation("StockTransferFrom", fields: [fromWarehouseId], references: [id], onDelete: Cascade)
+  toWarehouse     Warehouse          @relation("StockTransferTo", fields: [toWarehouseId], references: [id], onDelete: Cascade)
+  items           StockTransferItem[]
+
+  @@map("stock_transfer")
+}
+
+model StockTransferItem {
+  id                String               @id @default(cuid())
+  stockTransferId   String
+  productId         String
+  quantity          Decimal              @db.Decimal(14, 2)
+  unitCost          Decimal?             @db.Decimal(14, 2)
+  stockTransfer     StockTransfer        @relation(fields: [stockTransferId], references: [id], onDelete: Cascade)
+  product           Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventoryTransaction InventoryTransaction? @relation(fields: [inventoryTransactionId], references: [id])
+  inventoryTransactionId String?
+
+  @@map("stock_transfer_item")
+}
+
+// ---------------------------------------------------------------
+// Procurement
+// ---------------------------------------------------------------
+
+model Supplier {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String
+  code           String?
+  category       String?
+  email          String?
+  phone          String?
+  address        String?
+  city           String?
+  taxId          String?
+  paymentTerms   String?
+  status         String          @default("ACTIVE")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrders PurchaseOrder[]
+  supplierInvoices SupplierInvoice[]
+  goodsReceipts  GoodsReceipt[]
+  payments       Payment[]
+
+  @@map("supplier")
+}
+
+model PurchaseRequest {
+  id             String                 @id @default(cuid())
+  organizationId String
+  number         String
+  requestedById  String?                // Employee id
+  departmentId   String?
+  branchId       String?
+  status         PurchaseRequestStatus  @default(DRAFT)
+  requestedDate  DateTime               @default(now()) @db.Date
+  expectedDate   DateTime?              @db.Date
+  note           String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @default(now()) @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  items          PurchaseRequestItem[]
+  purchaseOrder  PurchaseOrder?
+
+  @@unique([organizationId, number])
+  @@map("purchase_request")
+}
+
+model PurchaseRequestItem {
+  id               String           @id @default(cuid())
+  purchaseRequestId String
+  productId        String
+  quantity         Decimal          @db.Decimal(14, 2)
+  expectedCost     Decimal?         @db.Decimal(14, 2)
+  note             String?
+  purchaseRequest  PurchaseRequest  @relation(fields: [purchaseRequestId], references: [id], onDelete: Cascade)
+  product          Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("purchase_request_item")
+}
+
+model PurchaseOrder {
+  id             String               @id @default(cuid())
+  organizationId String
+  number         String
+  supplierId     String
+  purchaseRequestId String?          @unique
+  branchId       String?
+  status         PurchaseOrderStatus  @default(DRAFT)
+  orderDate      DateTime             @default(now()) @db.Date
+  expectedDate   DateTime?            @db.Date
+  subtotal       Decimal              @default(0) @db.Decimal(14, 2)
+  discount       Decimal              @default(0) @db.Decimal(14, 2)
+  tax            Decimal              @default(0) @db.Decimal(14, 2)
+  total          Decimal              @default(0) @db.Decimal(14, 2)
+  approvedById   String?              // Employee id
+  approvedAt     DateTime?
+  note           String?
+  createdById    String?              // Employee id
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now()) @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier       Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseRequest PurchaseRequest?    @relation(fields: [purchaseRequestId], references: [id], onDelete: SetNull)
+  items          PurchaseOrderItem[]
+  goodsReceipts  GoodsReceipt[]
+  supplierInvoices SupplierInvoice[]
+
+  @@unique([organizationId, number])
+  @@map("purchase_order")
+}
+
+model PurchaseOrderItem {
+  id              String         @id @default(cuid())
+  purchaseOrderId String
+  productId       String
+  quantity        Decimal        @db.Decimal(14, 2)
+  receivedQuantity Decimal       @default(0) @db.Decimal(14, 2)
+  unitCost        Decimal        @db.Decimal(14, 2)
+  purchaseOrder   PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  goodsReceiptItems GoodsReceiptItem[]
+
+  @@map("purchase_order_item")
+}
+
+model GoodsReceipt {
+  id             String         @id @default(cuid())
+  organizationId String
+  number         String
+  purchaseOrderId String
+  supplierId     String?
+  warehouseId    String
+  receivedById   String?        // Employee id
+  receiptDate    DateTime       @default(now()) @db.Date
+  note           String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now()) @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  purchaseOrder  PurchaseOrder  @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  supplier       Supplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  warehouse      Warehouse      @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  items          GoodsReceiptItem[]
+
+  @@unique([organizationId, number])
+  @@map("goods_receipt")
+}
+
+model GoodsReceiptItem {
+  id             String         @id @default(cuid())
+  goodsReceiptId String
+  purchaseOrderItemId String?
+  productId      String
+  quantity       Decimal        @db.Decimal(14, 2)
+  unitCost       Decimal        @db.Decimal(14, 2)
+  goodsReceipt   GoodsReceipt   @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem? @relation(fields: [purchaseOrderItemId], references: [id], onDelete: SetNull)
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("goods_receipt_item")
+}
+
+model SupplierInvoice {
+  id             String               @id @default(cuid())
+  organizationId String
+  number         String
+  supplierId     String
+  purchaseOrderId String?
+  supplierInvoiceNo String
+  invoiceDate    DateTime             @db.Date
+  dueDate        DateTime?            @db.Date
+  subtotal       Decimal              @default(0) @db.Decimal(14, 2)
+  tax            Decimal              @default(0) @db.Decimal(14, 2)
+  total          Decimal              @default(0) @db.Decimal(14, 2)
+  amountPaid     Decimal              @default(0) @db.Decimal(14, 2)
+  status         SupplierInvoiceStatus @default(SENT)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @default(now()) @updatedAt
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supplier       Supplier             @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchaseOrder  PurchaseOrder?       @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+  payments       Payment[]
+
+  @@unique([organizationId, number])
+  @@map("supplier_invoice")
+}
+
+// ---------------------------------------------------------------
+// Sales
+// ---------------------------------------------------------------
+
+model Quotation {
+  id             String            @id @default(cuid())
+  organizationId String
+  number         String
+  customerId     String
+  branchId       String?
+  status         QuotationStatus   @default(DRAFT)
+  quotationDate  DateTime          @default(now()) @db.Date
+  validUntil     DateTime?         @db.Date
+  subtotal       Decimal           @default(0) @db.Decimal(14, 2)
+  discount       Decimal           @default(0) @db.Decimal(14, 2)
+  tax            Decimal           @default(0) @db.Decimal(14, 2)
+  total          Decimal           @default(0) @db.Decimal(14, 2)
+  createdById    String?           // Employee id
+  note           String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items          QuotationItem[]
+  salesOrders    SalesOrder[]
+
+  @@unique([organizationId, number])
+  @@map("quotation")
+}
+
+model QuotationItem {
+  id           String    @id @default(cuid())
+  quotationId  String
+  productId    String?
+  description  String?
+  quantity     Decimal   @db.Decimal(14, 2)
+  unitPrice    Decimal   @db.Decimal(14, 2)
+  discount     Decimal   @default(0) @db.Decimal(14, 2)
+  taxRate      Decimal   @default(15) @db.Decimal(5, 2)
+  quotation    Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  product      Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("quotation_item")
+}
+
+model SalesOrder {
+  id             String            @id @default(cuid())
+  organizationId String
+  number         String
+  customerId     String
+  quotationId    String?
+  branchId       String?
+  status         SalesOrderStatus  @default(DRAFT)
+  orderDate      DateTime          @default(now()) @db.Date
+  deliveryDate   DateTime?         @db.Date
+  subtotal       Decimal           @default(0) @db.Decimal(14, 2)
+  discount       Decimal           @default(0) @db.Decimal(14, 2)
+  tax            Decimal           @default(0) @db.Decimal(14, 2)
+  total          Decimal           @default(0) @db.Decimal(14, 2)
+  createdById    String?           // Employee id
+  note           String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  quotation      Quotation?        @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  items          SalesOrderItem[]
+  invoices       Invoice[]
+  salesReturns   SalesReturn[]
+
+  @@unique([organizationId, number])
+  @@map("sales_order")
+}
+
+model SalesOrderItem {
+  id              String       @id @default(cuid())
+  salesOrderId    String
+  productId       String?
+  description     String?
+  quantity        Decimal      @db.Decimal(14, 2)
+  deliveredQuantity Decimal    @default(0) @db.Decimal(14, 2)
+  unitPrice       Decimal      @db.Decimal(14, 2)
+  discount        Decimal      @default(0) @db.Decimal(14, 2)
+  taxRate         Decimal      @default(15) @db.Decimal(5, 2)
+  salesOrder      SalesOrder   @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  product         Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("sales_order_item")
+}
+
+model Invoice {
+  id             String          @id @default(cuid())
+  organizationId String
+  number         String
+  customerId     String
+  salesOrderId   String?
+  branchId       String?
+  invoiceDate    DateTime        @db.Date
+  dueDate        DateTime        @db.Date
+  status         InvoiceStatus   @default(DRAFT)
+  subtotal       Decimal         @default(0) @db.Decimal(14, 2)
+  discount       Decimal         @default(0) @db.Decimal(14, 2)
+  tax            Decimal         @default(0) @db.Decimal(14, 2)
+  total          Decimal         @default(0) @db.Decimal(14, 2)
+  amountPaid     Decimal         @default(0) @db.Decimal(14, 2)
+  note           String?
+  pdfUrl         String?
+  paidAt         DateTime?
+  createdById    String?         // Employee id
+  stripeCustomerId String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @default(now()) @updatedAt
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  salesOrder     SalesOrder?     @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  branch         Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  items          InvoiceItem[]
+  salesReturns   SalesReturn[]
+  payments       Payment[]
+
+  @@unique([organizationId, number])
+  @@index([status])
+  @@index([dueDate])
+  @@map("invoice")
+}
+
+model InvoiceItem {
+  id        String   @id @default(cuid())
+  invoiceId String
+  productId String?
+  description String
+  quantity  Decimal  @db.Decimal(14, 2)
+  unitPrice Decimal  @db.Decimal(14, 2)
+  discount  Decimal  @default(0) @db.Decimal(14, 2)
+  taxRate   Decimal  @default(15) @db.Decimal(5, 2)
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("invoice_item")
+}
+
+model SalesReturn {
+  id             String           @id @default(cuid())
+  organizationId String
+  number         String
+  invoiceId      String
+  salesOrderId   String?
+  customerId     String
+  returnDate     DateTime         @default(now()) @db.Date
+  reason         String?
+  subtotal       Decimal          @default(0) @db.Decimal(14, 2)
+  tax            Decimal          @default(0) @db.Decimal(14, 2)
+  total          Decimal          @default(0) @db.Decimal(14, 2)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invoice        Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  salesOrder     SalesOrder?      @relation(fields: [salesOrderId], references: [id], onDelete: SetNull)
+  customer       Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items          SalesReturnItem[]
+
+  @@unique([organizationId, number])
+  @@map("sales_return")
+}
+
+model SalesReturnItem {
+  id            String       @id @default(cuid())
+  salesReturnId String
+  productId     String?
+  description   String?
+  quantity      Decimal      @db.Decimal(14, 2)
+  unitPrice     Decimal      @db.Decimal(14, 2)
+  salesReturn   SalesReturn  @relation(fields: [salesReturnId], references: [id], onDelete: Cascade)
+  product       Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("sales_return_item")
+}
+
+// ---------------------------------------------------------------
+// Finance
+// ---------------------------------------------------------------
+
+model GLAccount {
+  id             String       @id @default(cuid())
+  organizationId String
+  code           String
+  name           String
+  type           AccountType
+  parentId       String?
+  isSystem       Boolean      @default(false)
+  isActive       Boolean      @default(true)
+  description    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  journalLines   JournalLine[]
+
+  @@unique([organizationId, code])
+  @@map("gl_account")
+}
+
+model JournalEntry {
+  id             String        @id @default(cuid())
+  organizationId String
+  number         String
+  date           DateTime      @db.Date
+  description    String?
+  reference      String?
+  source         JournalSource @default(OTHER)
+  status         String        @default("POSTED")
+  createdById    String?       // Employee id
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @default(now()) @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lines          JournalLine[]
+
+  @@unique([organizationId, number])
+  @@index([date])
+  @@map("journal_entry")
+}
+
+model JournalLine {
+  id             String       @id @default(cuid())
+  journalEntryId String
+  accountId      String
+  debit          Decimal      @default(0) @db.Decimal(14, 2)
+  credit         Decimal      @default(0) @db.Decimal(14, 2)
+  note           String?
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account        GLAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("journal_line")
+}
+
+model Expense {
+  id                String         @id @default(cuid())
+  organizationId    String
+  employeeId        String?
+  departmentId      String?
+  category          ExpenseCategory @default(OTHER)
+  amount            Decimal        @db.Decimal(14, 2)
+  expenseDate       DateTime       @db.Date
+  description       String?
+  status            ExpenseStatus  @default(DRAFT)
+  submittedById     String?
+  approvedById      String?
+  reimbursementDate DateTime?
+  receiptFileId     String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @default(now()) @updatedAt
+  organization      Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employee          Employee?      @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  department        Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@map("expense")
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  organizationId   String
+  number           String
+  customerId       String?
+  supplierId       String?
+  invoiceId        String?
+  supplierInvoiceId String?
+  amount           Decimal       @db.Decimal(14, 2)
+  currency         String        @default("ETB")
+  method           PaymentMethod @default(STRIPE)
+  reference        String?
+  status           PaymentStatus @default(PENDING)
+  stripeCustomerId String?
+  stripePaymentIntentId String?
+  stripeRefundId   String?
+  paidById         String?       // Employee id
+  paidAt           DateTime?
+  note             String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @default(now()) @updatedAt
+  organization     Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer         Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier         Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  invoice          Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  supplierInvoice  SupplierInvoice? @relation(fields: [supplierInvoiceId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, number])
+  @@unique([stripePaymentIntentId])
+  @@map("payment")
+}
+
+model BankAccount {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  bankName       String?
+  accountNumber  String?
+  accountType    String       @default("BANK")
+  currency       String       @default("ETB")
+  openingBalance Decimal      @default(0) @db.Decimal(14, 2)
+  isDefault      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("bank_account")
+}
+
+// ---------------------------------------------------------------
+// Projects & Tasks
+// ---------------------------------------------------------------
+
+model Project {
+  id             String         @id @default(cuid())
+  organizationId String
+  name           String
+  code           String?
+  description    String?
+  status         ProjectStatus  @default(PLANNING)
+  startDate      DateTime?      @db.Date
+  endDate        DateTime?      @db.Date
+  budget         Decimal?       @db.Decimal(14, 2)
+  managerId      String?        // Employee id
+  branchId       String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @default(now()) @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members        ProjectMember[]
+  tasks          Task[]
+
+  @@map("project")
+}
+
+model ProjectMember {
+  id        String  @id @default(cuid())
+  projectId String
+  employeeId String
+  role      String? @default("Member")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  employee  Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, employeeId])
+  @@map("project_member")
+}
+
+model Task {
+  id             String       @id @default(cuid())
+  organizationId String
+  projectId      String?
+  title          String
+  description    String?
+  status         TaskStatus   @default(TODO)
+  priority       TaskPriority @default(MEDIUM)
+  assigneeId     String?      // Employee id
+  createdById    String?      // Employee id
+  dueDate        DateTime?
+  progress       Int          @default(0)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  project        Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  assignee       Employee?    @relation("TaskAssignees", fields: [assigneeId], references: [id], onDelete: SetNull)
+  comments       TaskComment[]
+  attachments    TaskAttachment[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@map("task")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("task_comment")
+}
+
+model TaskAttachment {
+  id          String   @id @default(cuid())
+  taskId      String
+  fileId      String?
+  name        String
+  mimeType    String?
+  size        Int?
+  url         String?
+  userId      String
+  createdAt   DateTime @default(now())
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("task_attachment")
+}
+
+// ---------------------------------------------------------------
+// System: Files, Notifications, Approvals, Audit, Settings
+// ---------------------------------------------------------------
+
+model File {
+  id             String       @id @default(cuid())
+  organizationId String
+  bucket         FileBucket   @default(DOCUMENTS)
+  key            String
+  url            String?
+  name           String
+  mimeType       String?
+  size           Int?
+  type           FileType
+  uploadedById   String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy     User?        @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, key])
+  @@map("file")
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  organizationId String
+  userId         String
+  type           NotificationType @default(SYSTEM)
+  title          String
+  body           String?
+  link           String?
+  readAt         DateTime?
+  createdAt      DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notification")
+}
+
+model Approval {
+  id             String       @id @default(cuid())
+  organizationId String
+  entityType     String
+  entityId       String
+  requesterId    String?
+  approverId     String?
+  action         String?
+  previousStatus String?
+  newStatus      String?
+  comment        String?
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requester      User?        @relation("RequesterApprovals", fields: [requesterId], references: [id], onDelete: SetNull)
+  approver       User?        @relation("ApproverApprovals", fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@map("approval")
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  userId         String?
+  action         String
+  entity         String
+  entityId       String?
+  beforeValue    Json?
+  afterValue     Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_log")
+}
+
+model Setting {
+  id             String       @id @default(cuid())
+  organizationId String
+  key            String
+  value          String
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key])
+  @@map("setting")
+}
+
+model SequenceCounter {
+  id             String       @id @default(cuid())
+  organizationId String
+  key            String
+  val            Int          @default(0)
+  updatedAt      DateTime     @default(now()) @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key])
+  @@map("sequence_counter")
+}
